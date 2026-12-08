@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Block Squad — Minecraft Co-op Prototype (v0.1)</title>
+  <style>
+    :root {
+      --bg: #0f1318;
+      --panel: rgba(20, 26, 34, 0.9);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #4ade80;
+      --accent-dark: #16a34a;
+      --gold: #fbbf24;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .task-card {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      max-width: 66%;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      pointer-events: auto;
+    }
+
+    .task-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .task-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #fff;
+    }
+
+    .task-hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .right-stats {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .pill-stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    /* Funny Bubble Toast */
+    .speech-banner {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.94);
+      border: 2px solid var(--gold);
+      color: #fef08a;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .speech-banner.show {
+      opacity: 1;
+    }
+
+    /* Bottom Hotbar (Minecraft Style) */
+    .hotbar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 5px;
+      background: rgba(15, 20, 26, 0.92);
+      border: 2px solid #4b5563;
+      padding: 5px;
+      border-radius: 10px;
+      z-index: 12;
+    }
+
+    .slot {
+      width: 46px;
+      height: 46px;
+      background: #1f2937;
+      border: 2px solid #374151;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .slot.active {
+      border-color: #fff;
+      background: #2d3b4e;
+      transform: translateY(-2px);
+    }
+
+    .slot-icon {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .slot-count {
+      position: absolute;
+      bottom: 2px;
+      right: 4px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    .slot-name {
+      font-size: 0.56rem;
+      color: #d1d5db;
+      margin-top: 2px;
+    }
+
+    /* Mobile Touch Controls */
+    .joy-zone {
+      position: fixed;
+      bottom: 74px;
+      left: 18px;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      z-index: 12;
+      touch-action: none;
+    }
+
+    .joy-stick {
+      position: absolute;
+      top: 35px;
+      left: 35px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(74, 222, 128, 0.75);
+      border: 2px solid #fff;
+      pointer-events: none;
+    }
+
+    .action-pad {
+      position: fixed;
+      bottom: 74px;
+      right: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 58px);
+      gap: 8px;
+      z-index: 12;
+    }
+
+    .act-btn {
+      height: 54px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.74rem;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+
+    .act-btn:active {
+      transform: scale(0.94);
+    }
+
+    .btn-mine { background: rgba(220, 38, 38, 0.85); }
+    .btn-place { background: rgba(22, 163, 74, 0.85); }
+    .btn-bot { background: rgba(37, 99, 235, 0.88); grid-column: span 2; height: 44px; }
+
+    /* Modal (Crafting & Roadmap) */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+
+    .modal-bg.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #18202c;
+      border: 2px solid #374151;
+      border-radius: 14px;
+      padding: 16px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #2d3748;
+      padding-bottom: 8px;
+    }
+
+    .craft-row {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .craft-btn {
+      background: var(--accent-dark);
+      color: #fff;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .craft-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div class="hud-top">
+    <div class="task-card">
+      <div class="task-badge">
+        <span id="taskCounter">টাস্ক ১ / ২৫</span>
+        <span>•</span>
+        <span id="modeTag">১-প্লেয়ার টেস্ট মোড</span>
+      </div>
+      <div class="task-title" id="taskTitle">লোড হচ্ছে...</div>
+      <div class="task-hint" id="taskHint">...</div>
+    </div>
+
+    <div class="right-stats">
+      <div class="pill-stat">
+        <span id="timeIcon">☀️</span>
+        <span id="timeLabel">দিন</span>
+        <span>|</span>
+        <span>❤️ <span id="hpVal">100</span></span>
+      </div>
+      <div style="display:flex; gap:5px;">
+        <button type="button" class="mini-btn" id="openCraftBtn">🔨 ক্রাফট</button>
+        <button type="button" class="mini-btn" style="background:#7c3aed;" id="openInfoBtn">👥 ১→৫ প্লেয়ার প্ল্যান</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Funny Speech / Event Toast -->
+  <div class="speech-banner" id="speechBanner"></div>
+
+  <!-- Minecraft Hotbar -->
+  <div class="hotbar" id="hotbar"></div>
+
+  <!-- Touch Joystick -->
+  <div class="joy-zone" id="joyZone">
+    <div class="joy-stick" id="joyStick"></div>
+  </div>
+
+  <!-- Touch Action Buttons -->
+  <div class="action-pad">
+    <button type="button" class="act-btn btn-mine" id="btnMine">⛏️ কাট/কাজ</button>
+    <button type="button" class="act-btn btn-place" id="btnPlace">🧱 বসান</button>
+    <button type="button" class="act-btn btn-bot" id="btnBot">🤖 AI বট বন্ধু ডাকুন (টিম প্লেট টেস্ট)</button>
+  </div>
+
+  <!-- Crafting & Info Modal -->
+  <div class="modal-bg" id="modalBg">
+    <div class="modal-box" id="modalContent"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SOUND FX ENGINE (Pure Web Audio - No external MP3 needed)
+    // =========================================================================
+    const AudioFX = (() => {
+      let ctx = null;
+      function play(freq, type = "square", dur = 0.09, vol = 0.08) {
+        try {
+          if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          gain.gain.setValueAtTime(vol, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + dur);
+        } catch {}
+      }
+      return {
+        mine: () => play(190, "square", 0.08, 0.09),
+        place: () => play(320, "triangle", 0.07, 0.09),
+        taskDone: () => {
+          play(523, "triangle", 0.12, 0.12);
+          setTimeout(() => play(659, "triangle", 0.12, 0.12), 110);
+          setTimeout(() => play(784, "triangle", 0.22, 0.12), 220);
+        },
+        funny: () => {
+          play(140, "sawtooth", 0.18, 0.1);
+          setTimeout(() => play(95, "sawtooth", 0.25, 0.1), 150);
+        },
+        switchClick: () => play(460, "sine", 0.06, 0.08)
+      };
+    })();
+
+    // =========================================================================
+    // 2. WORLD & BLOCK DEFINITIONS (2.5D Minecraft Style)
+    // =========================================================================
+    const TILE = 48;
+    const MAP_W = 36;
+    const MAP_H = 36;
+
+    const BLOCKS = {
+      GRASS: 0,
+      WOOD: 1,
+      STONE: 2,
+      GOLD: 3,
+      DIAMOND: 4,
+      WATER: 5,
+      MUD: 6,       // Funny trap: slows player down!
+      PLANK: 7,
+      TORCH: 8,     // Emits warm realistic light
+      SWITCH: 9,    // Co-op lever
+      PLATE: 10,    // Co-op pressure plate
+      GATE_CLOSED: 11,
+      GATE_OPEN: 12,
+      TNT_FAKE: 13  // Funny prank block
+    };
+
+    const BLOCK_COLORS = {
+      [BLOCKS.GRASS]: { top: "#3b873e", side: "#2d6a30", speck: "#4ca64f" },
+      [BLOCKS.WOOD]: { top: "#8b5a2b", side: "#5c3a1a", speck: "#a46c35" },
+      [BLOCKS.STONE]: { top: "#7d8590", side: "#525861", speck: "#9ba3ae" },
+      [BLOCKS.GOLD]: { top: "#eab308", side: "#a16207", speck: "#fef08a" },
+      [BLOCKS.DIAMOND]: { top: "#22d3ee", side: "#0891b2", speck: "#cffafe" },
+      [BLOCKS.WATER]: { top: "#2563eb", side: "#1d4ed8", speck: "#60a5fa" },
+      [BLOCKS.MUD]: { top: "#5c4033", side: "#3e2723", speck: "#795548" },
+      [BLOCKS.PLANK]: { top: "#c28e54", side: "#8c6232", speck: "#d9a76a" },
+      [BLOCKS.TORCH]: { top: "#f97316", side: "#b45309", speck: "#fef08a" },
+      [BLOCKS.SWITCH]: { top: "#475569", side: "#1e293b", speck: "#ef4444" },
+      [BLOCKS.PLATE]: { top: "#cbd5e1", side: "#64748b", speck: "#38bdf8" },
+      [BLOCKS.GATE_CLOSED]: { top: "#991b1b", side: "#450a0a", speck: "#fca5a5" },
+      [BLOCKS.GATE_OPEN]: { top: "#166534", side: "#14532d", speck: "#86efac" },
+      [BLOCKS.TNT_FAKE]: { top: "#dc2626", side: "#991b1b", speck: "#ffffff" }
+    };
+
+    let world = [];
+    let switchStates = {}; // "x,y" -> boolean
+    let pressurePlates = []; // [{x,y}]
+    let gateCoords = [];
+
+    function generateWorld() {
+      world = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(BLOCKS.GRASS));
+      switchStates = {};
+      pressurePlates = [];
+      gateCoords = [];
+
+      // Border stones
+      for (let i = 0; i < MAP_W; i++) {
+        world[0][i] = BLOCKS.STONE;
+        world[MAP_H - 1][i] = BLOCKS.STONE;
+        world[i][0] = BLOCKS.STONE;
+        world[i][MAP_W - 1] = BLOCKS.STONE;
+      }
+
+      // River with bridge gap
+      for (let y = 1; y < MAP_H - 1; y++) {
+        if (y === 17 || y === 18) continue; // Natural crossing
+        world[y][14] = BLOCKS.WATER;
+        world[y][15] = BLOCKS.WATER;
+      }
+
+      // Trees (Wood)
+      const trees = [
+        [4, 5], [6, 8], [9, 4], [11, 11], [5, 22], [8, 28],
+        [20, 6], [24, 9], [28, 5], [22, 24], [29, 27], [31, 12]
+      ];
+      trees.forEach(([x, y]) => (world[y][x] = BLOCKS.WOOD));
+
+      // Stones & Ores
+      const stones = [
+        [7, 13], [10, 15], [6, 19], [12, 25], [19, 12],
+        [21, 18], [25, 14], [27, 21], [30, 8]
+      ];
+      stones.forEach(([x, y]) => (world[y][x] = BLOCKS.STONE));
+
+      const golds = [[23, 7], [26, 16], [31, 22], [19, 29]];
+      golds.forEach(([x, y]) => (world[y][x] = BLOCKS.GOLD));
+
+      const diamonds = [[32, 30], [33, 5], [28, 31]];
+      diamonds.forEach(([x, y]) => (world[y][x] = BLOCKS.DIAMOND));
+
+      // Funny Mud & Prank TNT Traps
+      const muds = [[12, 17], [16, 18], [20, 20], [18, 10], [25, 25]];
+      muds.forEach(([x, y]) => (world[y][x] = BLOCKS.MUD));
+      world[10][10] = BLOCKS.TNT_FAKE;
+      world[24][20] = BLOCKS.TNT_FAKE;
+
+      // Co-op Arena (Switches + Pressure Plates + Team Gate)
+      const switches = [[18, 15], [18, 21], [24, 15], [24, 21]];
+      switches.forEach(([x, y]) => {
+        world[y][x] = BLOCKS.SWITCH;
+        switchStates[`${x},${y}`] = false;
+      });
+
+      const plates = [[21, 15], [21, 18], [21, 21]];
+      plates.forEach(([x, y]) => {
+        world[y][x] = BLOCKS.PLATE;
+        pressurePlates.push({ x, y });
+      });
+
+      // Team Gate at (27, 17..19)
+      for (let gy = 17; gy <= 19; gy++) {
+        world[gy][27] = BLOCKS.GATE_CLOSED;
+        gateCoords.push({ x: 27, y: gy });
+      }
+    }
+
+    // =========================================================================
+    // 3. PLAYER, AI BOT FRIENDS & INVENTORY
+    // =========================================================================
+    const player = {
+      x: 5 * TILE + 24,
+      y: 17 * TILE + 24,
+      dirX: 1,
+      dirY: 0,
+      speed: 175,
+      hp: 100,
+      mudCooldown: 0
+    };
+
+    // AI Bot clones for 1-player testing of multi-person plates/switches
+    const bots = [
+      { id: 1, name: "বন্ধু-১ (Bot)", x: 6 * TILE + 24, y: 16 * TILE + 24, color: "#38bdf8", targetX: null, targetY: null },
+      { id: 2, name: "বন্ধু-২ (Bot)", x: 6 * TILE + 24, y: 18 * TILE + 24, color: "#f472b6", targetX: null, targetY: null }
+    ];
+
+    const inventory = {
+      wood: 0,
+      stone: 0,
+      gold: 0,
+      diamond: 0,
+      plank: 2,
+      torch: 1
+    };
+
+    const hotbarItems = [
+      { key: "plank", name: "কাঠের তক্তা", icon: "🟫", block: BLOCKS.PLANK },
+      { key: "torch", name: "টর্চ লাইট", icon: "🔥", block: BLOCKS.TORCH },
+      { key: "stone", name: "পাথর", icon: "🪨", block: BLOCKS.STONE },
+      { key: "wood", name: "কাঁচা কাঠ", icon: "🪵", block: BLOCKS.WOOD },
+      { key: "gold", name: "সোনা", icon: "🪙", block: BLOCKS.GOLD },
+      { key: "diamond", name: "হীরা", icon: "💎", block: BLOCKS.DIAMOND }
+    ];
+    let selectedSlot = 0;
+
+    let stats = {
+      minedTotal: 0,
+      placedTotal: 0,
+      craftedTotal: 0,
+      switchesFlipped: 0,
+      mudStepped: 0,
+      botSummons: 0,
+      gateOpened: false
+    };
+
+    // =========================================================================
+    // 4. 25 PROGRESSIVE CO-OP & FUNNY TASKS
+    // =========================================================================
+    const TASKS = [
+      { title: "১. প্রথম কাঠ সংগ্রহ করুন", hint: "কাছের গাছের (বাদামি ব্লক) সামনে গিয়ে 'কাট/কাজ' বাটনে চাপ দিন।", check: () => inventory.wood >= 1 },
+      { title: "২. আরও ৩টি কাঠ জোগাড় করুন", hint: "টিম বেস বানানোর জন্য মোট ৪টি কাঠ লাগবে।", check: () => inventory.wood >= 4 },
+      { title: "৩. ক্রাফট মেনু থেকে কাঠের তক্তা বানান", hint: "উপরে '🔨 ক্রাফট' বাটনে চাপ দিয়ে কাঠ থেকে তক্তা তৈরি করুন।", check: () => stats.craftedTotal >= 1 },
+      { title: "৪. মাটিতে ২টি তক্তা বা ব্লক বসান", hint: "হটবার থেকে তক্তা সিলেক্ট করে '🧱 বসান' চাপুন।", check: () => stats.placedTotal >= 2 },
+      { title: "৫. নদীর ওপারে যান", hint: "পূর্ব দিকে (ডানদিকে) গিয়ে নদী পার হয়ে কো-অপ এরিনায় ঢুকুন।", check: () => Math.floor(player.x / TILE) >= 16 },
+      { title: "৬. ৩টি পাথর খনন করুন", hint: "ধূসর পাথরের ব্লক ভেঙে ৩টি পাথর সংগ্রহ করুন।", check: () => inventory.stone >= 3 },
+      { title: "৭. রাতের জন্য টর্চ তৈরি করুন", hint: "'🔨 ক্রাফট' মেনু থেকে কাঠ + পাথর দিয়ে টর্চ বানান।", check: () => inventory.torch >= 2 },
+      { title: "৮. অন্ধকার দূর করতে ১টি টর্চ বসান", hint: "হটবারে টর্চ সিলেক্ট করে মাটিতে বসিয়ে দিন (রিয়েলিস্টিক আলো দেখুন)।", check: () => countBlocksOnMap(BLOCKS.TORCH) >= 1 },
+      { title: "৯. ফানি কাদার ফাঁদ পরীক্ষা করুন!", hint: "গাঢ় বাদামি কাদার ব্লকের ওপর দিয়ে হেঁটে দেখুন কী হয়!", check: () => stats.mudStepped >= 1 },
+      { title: "১০. প্রথম কো-অপ লিভার (Switch) অন করুন", hint: "লাল বিন্দুওয়ালা সুইচ ব্লকের সামনে দাঁড়িয়ে 'কাট/কাজ' চাপুন।", check: () => activeSwitchCount() >= 1 },
+      { title: "১১. একসাথে ২টি সুইচ চালু করুন", hint: "আরেকটি সুইচ খুঁজে বের করে সেটিও অন করুন।", check: () => activeSwitchCount() >= 2 },
+      { title: "১২. টিম প্রেসার প্লেট টেস্ট (বট বন্ধু ডাকুন)", hint: "'🤖 AI বট বন্ধু ডাকুন' চেপে ২ বটকে প্লেটে দাঁড় করান ও আপনি ১টি প্লেটে দাঁড়ান!", check: () => activePlateCount() >= 2 },
+      { title: "১৩. ৩টি প্রেসার প্লেট একসাথে চাপুন!", hint: "আপনি + ২ জন বট বন্ধু মিলে ৩টি নীল প্লেটে দাঁড়ান (ভবিষ্যতে ৩ বন্ধু মিলে করবেন)।", check: () => activePlateCount() >= 3 },
+      { title: "১৪. খনি থেকে ২টি সোনা (Gold) সংগ্রহ করুন", hint: "হলুদ সোনার ব্লক খুঁজে খনন করুন।", check: () => inventory.gold >= 2 },
+      { title: "১৫. পুরো এরিনায় ৩টি টর্চ জ্বালান", hint: "রাতের অন্ধকারে টিমমেটদের দেখার জন্য ৩টি টর্চ বসান।", check: () => countBlocksOnMap(BLOCKS.TORCH) >= 3 },
+      { title: "১৬. সবগুলো (৪টি) কো-অপ সুইচ অন করুন", hint: "৪টি সুইচ একসাথে সবুজ হলে টিম গেট খুলে যাবে!", check: () => activeSwitchCount() >= 4 },
+      { title: "১৭. টিম গেট পেরিয়ে পূর্বের গুহায় ঢুকুন", hint: "সবুজ খোলা গেট পেরিয়ে X=28 এর ওপারে যান।", check: () => Math.floor(player.x / TILE) >= 28 },
+      { title: "১৮. দুর্লভ ডায়মন্ড (Diamond) খুঁজে বের করুন", hint: "পূর্বের গুহায় নীল হীরার ব্লক ভেঙে ১টি ডায়মন্ড নিন।", check: () => inventory.diamond >= 1 },
+      { title: "১৯. আরও ২টি ডায়মন্ড সংগ্রহ করুন (মোট ৩টি)", hint: "টিম ট্রফি বানানোর জন্য ৩টি ডায়মন্ড দরকার।", check: () => inventory.diamond >= 3 },
+      { title: "২০. ডায়মন্ড পিক্যাক্স / টিম কী ক্রাফট করুন", hint: "'🔨 ক্রাফট' মেনু থেকে ডায়মন্ড ও সোনা দিয়ে টিম মাস্টার-কী বানান।", check: () => hasMasterKey },
+      { title: "২১. মোট ১৫টি ব্লক খনন সম্পন্ন করুন", hint: "যেকোনো গাছ, পাথর বা আকরিক ভেঙে ১৫ পূর্ণ করুন।", check: () => stats.minedTotal >= 15 },
+      { title: "২২. নিরাপদ ক্যাম্পের জন্য ৮টি ব্লক বসান", hint: "তক্তা বা পাথর দিয়ে ছোট ঘর বা দেয়াল তৈরি করুন।", check: () => stats.placedTotal >= 8 },
+      { title: "২৩. আরও ২টি সোনা সংগ্রহ করুন (মোট ৪টি)", hint: "ম্যাপের বাকি সোনার খনি খুঁজে বের করুন।", check: () => inventory.gold >= 4 },
+      { title: "২৪. টিম লিডার হিসেবে বট বন্ধুদের বেসে আনুন", hint: "নদীর কাছে এসে 'AI বট বন্ধু ডাকুন' চেপে সবাইকে একত্র করুন।", check: () => stats.botSummons >= 3 && Math.floor(player.x / TILE) <= 13 },
+      { title: "২৫. ফাইনাল মিশন: ৫টি টর্চ জ্বালিয়ে বিজয় উদযাপন!", hint: "ম্যাপে মোট ৫টি টর্চ বসালেই প্রোটোটাইপ মিশন সম্পন্ন হবে!", check: () => countBlocksOnMap(BLOCKS.TORCH) >= 5 }
+    ];
+
+    let currentTaskIdx = 0;
+    let hasMasterKey = false;
+
+    function countBlocksOnMap(type) {
+      let c = 0;
+      for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+          if (world[y][x] === type) c++;
+        }
+      }
+      return c;
+    }
+
+    function activeSwitchCount() {
+      return Object.values(switchStates).filter(Boolean).length;
+    }
+
+    function activePlateCount() {
+      const entities = [player, ...bots];
+      let active = 0;
+      for (const p of pressurePlates) {
+        const occupied = entities.some(
+          (e) => Math.floor(e.x / TILE) === p.x && Math.floor(e.y / TILE) === p.y
+        );
+        if (occupied) active++;
+      }
+      return active;
+    }
+
+    let bannerTimer = null;
+    function showBanner(msg) {
+      const el = document.getElementById("speechBanner");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function updateTaskHUD() {
+      if (currentTaskIdx >= TASKS.length) {
+        document.getElementById("taskCounter").textContent = "২৫ / ২৫ সম্পন্ন!";
+        document.getElementById("taskTitle").textContent = "🎉 অভিনন্দন! সব ২৫টি টাস্ক কমপ্লিট!";
+        document.getElementById("taskHint").textContent = "এবার পরের ধাপে ২–৫ জন বন্ধুর লাইভ মাল্টিপ্লেয়ার রুম যুক্ত করা হবে।";
+        return;
+      }
+      const t = TASKS[currentTaskIdx];
+      document.getElementById("taskCounter").textContent = `টাস্ক ${currentTaskIdx + 1} / ${TASKS.length}`;
+      document.getElementById("taskTitle").textContent = t.title;
+      document.getElementById("taskHint").textContent = t.hint;
+    }
+
+    function checkTaskProgress() {
+      // Open or close Team Gate if all 4 switches are active
+      const allSwitchesOn = activeSwitchCount() >= 4;
+      gateCoords.forEach(({ x, y }) => {
+        world[y][x] = allSwitchesOn ? BLOCKS.GATE_OPEN : BLOCKS.GATE_CLOSED;
+      });
+
+      if (currentTaskIdx < TASKS.length && TASKS[currentTaskIdx].check()) {
+        currentTaskIdx++;
+        AudioFX.taskDone();
+        showBanner(`✅ টাস্ক সম্পন্ন! পরবর্তী চ্যালেঞ্জ আনলক হয়েছে!`);
+        updateTaskHUD();
+      }
+    }
+
+    // =========================================================================
+    // 5. HOTBAR & CRAFTING UI
+    // =========================================================================
+    function renderHotbar() {
+      const bar = document.getElementById("hotbar");
+      bar.innerHTML = "";
+      hotbarItems.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "slot" + (selectedSlot === idx ? " active" : "");
+        div.innerHTML = `
+          <span class="slot-icon">${item.icon}</span>
+          <span class="slot-name">${item.name}</span>
+          <span class="slot-count">${inventory[item.key]}</span>
+        `;
+        div.onclick = () => {
+          selectedSlot = idx;
+          renderHotbar();
+        };
+        bar.appendChild(div);
+      });
+    }
+
+    const modalBg = document.getElementById("modalBg");
+    const modalContent = document.getElementById("modalContent");
+
+    document.getElementById("openCraftBtn").onclick = () => {
+      openCraftModal();
+    };
+
+    function openCraftModal() {
+      modalContent.innerHTML = `
+        <div class="modal-head">
+          <h3>🔨 মাইনক্রাফট ক্রাফটিং টেবিল</h3>
+          <button type="button" class="mini-btn" style="background:#374151;" onclick="closeModal()">✕</button>
+        </div>
+        <div class="craft-row">
+          <div>
+            <strong>🟫 কাঠের তক্তা (x4)</strong>
+            <div style="font-size:0.78rem; color:#9ca3af;">প্রয়োজন: ১টি কাঁচা কাঠ (আছে: ${inventory.wood})</div>
+          </div>
+          <button type="button" class="craft-btn" ${inventory.wood >= 1 ? "" : "disabled"} onclick="craftItem('plank')">তৈরি করুন</button>
+        </div>
+        <div class="craft-row">
+          <div>
+            <strong>🔥 টর্চ লাইট (x2)</strong>
+            <div style="font-size:0.78rem; color:#9ca3af;">প্রয়োজন: ১ কাঠ + ১ পাথর</div>
+          </div>
+          <button type="button" class="craft-btn" ${inventory.wood >= 1 && inventory.stone >= 1 ? "" : "disabled"} onclick="craftItem('torch')">তৈরি করুন</button>
+        </div>
+        <div class="craft-row">
+          <div>
+            <strong>🗝️ টিম মাস্টার-কী (Master Key)</strong>
+            <div style="font-size:0.78rem; color:#9ca3af;">প্রয়োজন: ২ সোনা + ৩ ডায়মন্ড</div>
+          </div>
+          <button type="button" class="craft-btn" ${inventory.gold >= 2 && inventory.diamond >= 3 && !hasMasterKey ? "" : "disabled"} onclick="craftItem('key')">${hasMasterKey ? "তৈরি আছে ✓" : "তৈরি করুন"}</button>
+        </div>
+      `;
+      modalBg.classList.add("open");
+    }
+
+    window.craftItem = function (type) {
+      if (type === "plank" && inventory.wood >= 1) {
+        inventory.wood -= 1;
+        inventory.plank += 4;
+        stats.craftedTotal++;
+        showBanner("🟫 ৪টি কাঠের তক্তা তৈরি হয়েছে!");
+      } else if (type === "torch" && inventory.wood >= 1 && inventory.stone >= 1) {
+        inventory.wood -= 1;
+        inventory.stone -= 1;
+        inventory.torch += 2;
+        stats.craftedTotal++;
+        showBanner("🔥 ২টি টর্চ লাইট তৈরি হয়েছে!");
+      } else if (type === "key" && inventory.gold >= 2 && inventory.diamond >= 3) {
+        inventory.gold -= 2;
+        inventory.diamond -= 3;
+        hasMasterKey = true;
+        stats.craftedTotal++;
+        showBanner("🗝️ টিম মাস্টার-কী তৈরি সম্পন্ন!");
+      }
+      AudioFX.taskDone();
+      renderHotbar();
+      checkTaskProgress();
+      openCraftModal();
+    };
+
+    document.getElementById("openInfoBtn").onclick = () => {
+      modalContent.innerHTML = `
+        <div class="modal-head">
+          <h3>👥 ১ → ৫ প্লেয়ার আপগ্রেড রোডম্যাপ</h3>
+          <button type="button" class="mini-btn" style="background:#374151;" onclick="closeModal()">✕</button>
+        </div>
+        <div style="font-size:0.86rem; line-height:1.6; color:#d1d5db; display:flex; flex-direction:column; gap:8px;">
+          <div><strong>✅ ধাপ ১ (বর্তমান v0.1):</strong> ১-প্লেয়ার প্রোটোটাইপ—ব্লক মাইনিং, ক্রাফটিং, রিয়েলিস্টিক দিন-রাত আলো ও ২৫টি টাস্ক টেস্ট।</div>
+          <div><strong>🔜 ধাপ ২ (v0.2 — ২ প্লেয়ার):</strong> রুম কোড তৈরি ও ২ বন্ধু একসাথে লাইভ জয়েন।</div>
+          <div><strong>🔜 ধাপ ৩ (v0.3 — ৩ প্লেয়ার মিনিমাম):</strong> ৩ জন বন্ধু ছাড়া গেম স্টার্ট বা টিম গেট না খোলার রুল চালু।</div>
+          <div><strong>🔜 ধাপ ৪ (v0.5 — ৪ থেকে ৫ প্লেয়ার APK):</strong> পুরো ৫ বন্ধুর কো-অপ মোড, ভয়েস/কুইক-চ্যাট এবং Android APK লঞ্চ।</div>
+        </div>
+      `;
+      modalBg.classList.add("open");
+    };
+
+    window.closeModal = () => modalBg.classList.remove("open");
+
+    // =========================================================================
+    // 6. ACTIONS: MINE, INTERACT, PLACE & BOT SUMMON
+    // =========================================================================
+    function getTargetTile() {
+      const px = Math.floor(player.x / TILE);
+      const py = Math.floor(player.y / TILE);
+      const tx = Math.max(1, Math.min(MAP_W - 2, px + Math.round(player.dirX)));
+      const ty = Math.max(1, Math.min(MAP_H - 2, py + Math.round(player.dirY)));
+      return { tx, ty };
+    }
+
+    function performMineOrInteract() {
+      const { tx, ty } = getTargetTile();
+      const b = world[ty][tx];
+
+      if (b === BLOCKS.SWITCH) {
+        const k = `${tx},${ty}`;
+        switchStates[k] = !switchStates[k];
+        stats.switchesFlipped++;
+        AudioFX.switchClick();
+        showBanner(
+          switchStates[k]
+            ? `⚡ সুইচ চালু হয়েছে! (${activeSwitchCount()}/৪ অন)`
+            : `❌ সুইচ বন্ধ করা হয়েছে!`
+        );
+        checkTaskProgress();
+        return;
+      }
+
+      if (b === BLOCKS.TNT_FAKE) {
+        world[ty][tx] = BLOCKS.GRASS;
+        AudioFX.funny();
+        showBanner("💥 ধুম!! আরে এটা নকল TNT ছিল—মুখে কালি লেগে গেছে! 😂");
+        return;
+      }
+
+      if (b === BLOCKS.WOOD) {
+        world[ty][tx] = BLOCKS.GRASS;
+        inventory.wood++;
+        stats.minedTotal++;
+        AudioFX.mine();
+        showBanner("🪵 +১ কাঠ সংগ্রহ হয়েছে!");
+      } else if (b === BLOCKS.STONE) {
+        world[ty][tx] = BLOCKS.GRASS;
+        inventory.stone++;
+        stats.minedTotal++;
+        AudioFX.mine();
+        showBanner("🪨 +১ পাথর সংগ্রহ হয়েছে!");
+      } else if (b === BLOCKS.GOLD) {
+        world[ty][tx] = BLOCKS.GRASS;
+        inventory.gold++;
+        stats.minedTotal++;
+        AudioFX.mine();
+        showBanner("🪙 +১ সোনা (Gold) পাওয়া গেছে!");
+      } else if (b === BLOCKS.DIAMOND) {
+        world[ty][tx] = BLOCKS.GRASS;
+        inventory.diamond++;
+        stats.minedTotal++;
+        AudioFX.taskDone();
+        showBanner("💎 ওয়াও! +১ ডায়মন্ড পাওয়া গেছে!");
+      } else if (b === BLOCKS.PLANK || b === BLOCKS.TORCH) {
+        world[ty][tx] = BLOCKS.GRASS;
+        if (b === BLOCKS.PLANK) inventory.plank++;
+        if (b === BLOCKS.TORCH) inventory.torch++;
+        AudioFX.mine();
+      } else {
+        showBanner("কাটার বা অন করার মতো ব্লকের দিকে মুখ করুন!");
+      }
+
+      renderHotbar();
+      checkTaskProgress();
+    }
+
+    function performPlaceBlock() {
+      const { tx, ty } = getTargetTile();
+      const current = world[ty][tx];
+      if (current !== BLOCKS.GRASS && current !== BLOCKS.WATER) {
+        showBanner("এখানে ব্লক বসানো যাবে না—খালি জায়গায় বসান!");
+        return;
+      }
+
+      const item = hotbarItems[selectedSlot];
+      if (!item || inventory[item.key] <= 0) {
+        showBanner(`আপনার কাছে "${item.name}" নেই! আগে সংগ্রহ বা ক্রাফট করুন।`);
+        return;
+      }
+
+      inventory[item.key]--;
+      world[ty][tx] = item.block;
+      stats.placedTotal++;
+      AudioFX.place();
+      renderHotbar();
+      checkTaskProgress();
+    }
+
+    function summonBotsToHelp() {
+      stats.botSummons++;
+      AudioFX.switchClick();
+
+      // If near pressure plates, assign bots to empty plates!
+      const nearArena = Math.abs(player.x / TILE - 21) < 8 && Math.abs(player.y / TILE - 18) < 8;
+      if (nearArena) {
+        bots[0].targetX = pressurePlates[0].x * TILE + 24;
+        bots[0].targetY = pressurePlates[0].y * TILE + 24;
+        bots[1].targetX = pressurePlates[2].x * TILE + 24;
+        bots[1].targetY = pressurePlates[2].y * TILE + 24;
+        showBanner("🤖 বট বন্ধু-১ ও বন্ধু-২ প্রেসার প্লেটে দৌড়াচ্ছে! আপনি মাঝের প্লেটে দাঁড়ান!");
+      } else {
+        bots[0].targetX = player.x - 36;
+        bots[0].targetY = player.y - 28;
+        bots[1].targetX = player.x - 36;
+        bots[1].targetY = player.y + 28;
+        showBanner("🤖 বট বন্ধুরা আপনার পেছনে চলে আসছে!");
+      }
+      checkTaskProgress();
+    }
+
+    document.getElementById("btnMine").onclick = performMineOrInteract;
+    document.getElementById("btnPlace").onclick = performPlaceBlock;
+    document.getElementById("btnBot").onclick = summonBotsToHelp;
+
+    // =========================================================================
+    // 7. INPUT HANDLING (Keyboard + Mobile Virtual Joystick)
+    // =========================================================================
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.code === "Space") {
+        e.preventDefault();
+        performMineOrInteract();
+      }
+      if (e.key.toLowerCase() === "f") performPlaceBlock();
+      if (e.key.toLowerCase() === "b") summonBotsToHelp();
+      if (e.key >= "1" && e.key <= "6") {
+        selectedSlot = Number(e.key) - 1;
+        renderHotbar();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    const joyZone = document.getElementById("joyZone");
+    const joyStick = document.getElementById("joyStick");
+    let joyVec = { x: 0, y: 0 };
+    let joyActive = false;
+
+    function handleJoyMove(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const maxR = 38;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    }
+
+    joyZone.addEventListener("pointerdown", (e) => {
+      joyActive = true;
+      joyZone.setPointerCapture(e.pointerId);
+      handleJoyMove(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener("pointermove", (e) => {
+      if (joyActive) handleJoyMove(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener("pointerup", () => {
+      joyActive = false;
+      joyVec = { x: 0, y: 0 };
+      joyStick.style.transform = "translate(0px, 0px)";
+    });
+
+    // =========================================================================
+    // 8. REALISTIC 2.5D RENDERER & DAY/NIGHT LIGHTING LOOP
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function isSolidBlock(b) {
+      return (
+        b === BLOCKS.WOOD ||
+        b === BLOCKS.STONE ||
+        b === BLOCKS.GOLD ||
+        b === BLOCKS.DIAMOND ||
+        b === BLOCKS.WATER ||
+        b === BLOCKS.GATE_CLOSED
+      );
+    }
+
+    function canWalkTo(nx, ny) {
+      const r = 13;
+      const corners = [
+        [nx - r, ny - r],
+        [nx + r, ny - r],
+        [nx - r, ny + r],
+        [nx + r, ny + r]
+      ];
+      for (const [cx, cy] of corners) {
+        const tx = Math.floor(cx / TILE);
+        const ty = Math.floor(cy / TILE);
+        if (tx < 0 || ty < 0 || tx >= MAP_W || ty >= MAP_H) return false;
+        if (isSolidBlock(world[ty][tx])) return false;
+      }
+      return true;
+    }
+
+    let worldTime = 0; // Day-Night cycle timer
+
+    function update(dt) {
+      worldTime += dt;
+      const cycle = (Math.sin(worldTime * 0.08) + 1) / 2; // 1 = bright day, 0 = dark night
+      const isNight = cycle < 0.42;
+      document.getElementById("timeIcon").textContent = isNight ? "🌙" : "☀️";
+      document.getElementById("timeLabel").textContent = isNight ? "রাত (টর্চ অন)" : "দিন";
+
+      // Movement vector
+      let vx = joyVec.x;
+      let vy = joyVec.y;
+      if (keys["w"] || keys["arrowup"]) vy -= 1;
+      if (keys["s"] || keys["arrowdown"]) vy += 1;
+      if (keys["a"] || keys["arrowleft"]) vx -= 1;
+      if (keys["d"] || keys["arrowright"]) vx += 1;
+
+      const len = Math.hypot(vx, vy);
+      if (len > 0.05) {
+        vx /= Math.max(1, len);
+        vy /= Math.max(1, len);
+        player.dirX = vx;
+        player.dirY = vy;
+
+        const curTile = world[Math.floor(player.y / TILE)][Math.floor(player.x / TILE)];
+        let spd = player.speed;
+
+        // Funny Mud Trap mechanic
+        if (curTile === BLOCKS.MUD) {
+          spd = 62;
+          if (player.mudCooldown <= 0) {
+            stats.mudStepped++;
+            AudioFX.funny();
+            showBanner("💩 ওহ নো! কাদায় জুতা আটকে গেছে—স্পিড কমে অর্ধেক!");
+            player.mudCooldown = 4.5;
+            checkTaskProgress();
+          }
+        }
+        if (player.mudCooldown > 0) player.mudCooldown -= dt;
+
+        const nx = player.x + vx * spd * dt;
+        const ny = player.y + vy * spd * dt;
+        if (canWalkTo(nx, player.y)) player.x = nx;
+        if (canWalkTo(player.x, ny)) player.y = ny;
+
+        checkTaskProgress();
+      }
+
+      // Move AI Bots smoothly toward targets
+      bots.forEach((b) => {
+        if (b.targetX !== null && b.targetY !== null) {
+          const dx = b.targetX - b.x;
+          const dy = b.targetY - b.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 4) {
+            b.x += (dx / d) * 165 * dt;
+            b.y += (dy / d) * 165 * dt;
+          }
+        }
+      });
+
+      return cycle;
+    }
+
+    function drawBlock(x, y, type, screenX, screenY) {
+      const c = BLOCK_COLORS[type] || BLOCK_COLORS[BLOCKS.GRASS];
+      const isRaised = isSolidBlock(type) || type === BLOCKS.PLANK;
+
+      // Ground base
+      ctx.fillStyle = c.top;
+      ctx.fillRect(screenX, screenY, TILE, TILE);
+
+      // Minecraft pixel texture speckles
+      ctx.fillStyle = c.speck;
+      ctx.fillRect(screenX + 8, screenY + 10, 6, 6);
+      ctx.fillRect(screenX + 28, screenY + 24, 7, 5);
+      ctx.fillRect(screenX + 16, screenY + 34, 5, 5);
+
+      // 2.5D Depth / Shadow edge for realistic block feel
+      if (isRaised) {
+        ctx.fillStyle = c.side;
+        ctx.fillRect(screenX, screenY + TILE - 10, TILE, 10);
+        ctx.strokeStyle = "rgba(0,0,0,0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(screenX + 0.5, screenY + 0.5, TILE - 1, TILE - 1);
+      } else {
+        ctx.strokeStyle = "rgba(0,0,0,0.12)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(screenX, screenY, TILE, TILE);
+      }
+
+      // Special block details
+      if (type === BLOCKS.TORCH) {
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(screenX + 21, screenY + 20, 6, 18);
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(screenX + 24, screenY + 17, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === BLOCKS.SWITCH) {
+        const on = switchStates[`${x},${y}`];
+        ctx.fillStyle = on ? "#22c55e" : "#ef4444";
+        ctx.fillRect(screenX + 14, screenY + 14, 20, 20);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(screenX + (on ? 26 : 16), screenY + 18, 6, 12);
+      } else if (type === BLOCKS.PLATE) {
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(screenX + 8, screenY + 8, TILE - 16, TILE - 16);
+      } else if (type === BLOCKS.TNT_FAKE) {
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText("TNT", screenX + 12, screenY + 28);
+      }
+    }
+
+    function drawCharacter(ent, label, shirtColor, camX, camY) {
+      const sx = ent.x - camX;
+      const sy = ent.y - camY;
+
+      // Ground contact shadow
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + 14, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blocky Minecraft-style body
+      ctx.fillStyle = shirtColor;
+      ctx.fillRect(sx - 11, sy - 6, 22, 20);
+
+      // Blocky Head
+      ctx.fillStyle = "#fcd34d";
+      ctx.fillRect(sx - 10, sy - 22, 20, 17);
+
+      // Eyes
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(sx - 6, sy - 15, 3, 3);
+      ctx.fillRect(sx + 3, sy - 15, 3, 3);
+
+      // Name tag above head
+      ctx.fillStyle = "rgba(0,0,0,0.65)";
+      ctx.fillRect(sx - 34, sy - 38, 68, 13);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, sx, sy - 29);
+    }
+
+    function render(cycle) {
+      const camX = player.x - canvas.width / 2;
+      const camY = player.y - canvas.height / 2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const startCol = Math.max(0, Math.floor(camX / TILE));
+      const endCol = Math.min(MAP_W - 1, Math.ceil((camX + canvas.width) / TILE));
+      const startRow = Math.max(0, Math.floor(camY / TILE));
+      const endRow = Math.min(MAP_H - 1, Math.ceil((camY + canvas.height) / TILE));
+
+      for (let y = startRow; y <= endRow; y++) {
+        for (let x = startCol; x <= endCol; x++) {
+          drawBlock(x, y, world[y][x], x * TILE - camX, y * TILE - camY);
+        }
+      }
+
+      // Target block cursor outline
+      const { tx, ty } = getTargetTile();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(tx * TILE - camX + 2, ty * TILE - camY + 2, TILE - 4, TILE - 4);
+
+      // Draw AI Bots & Player
+      bots.forEach((b) => drawCharacter(b, b.name, b.color, camX, camY));
+      drawCharacter(player, "আপনি (Host)", "#4ade80", camX, camY);
+
+      // Realistic Dynamic Day/Night Shadow & Torch Light Cutout
+      const darkness = (1 - cycle) * 0.72;
+      if (darkness > 0.06) {
+        ctx.save();
+        ctx.fillStyle = `rgba(6, 10, 18, ${darkness.toFixed(2)})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Cut warm radial light around player & placed torches
+        ctx.globalCompositeOperation = "destination-out";
+
+        const lightSources = [{ x: player.x - camX, y: player.y - camY, r: 150 }];
+        for (let y = startRow; y <= endRow; y++) {
+          for (let x = startCol; x <= endCol; x++) {
+            if (world[y][x] === BLOCKS.TORCH) {
+              lightSources.push({
+                x: x * TILE + 24 - camX,
+                y: y * TILE + 24 - camY,
+                r: 190
+              });
+            }
+          }
+        }
+
+        lightSources.forEach((ls) => {
+          const grad = ctx.createRadialGradient(ls.x, ls.y, 18, ls.x, ls.y, ls.r);
+          grad.addColorStop(0, "rgba(0,0,0,1)");
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(ls.x, ls.y, ls.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+    }
+
+    let lastTs = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const cycle = update(dt);
+      render(cycle);
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Boot
+    generateWorld();
+    renderHotbar();
+    updateTaskHUD();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
